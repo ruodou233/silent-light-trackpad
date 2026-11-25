@@ -18,6 +18,8 @@ fi
 /usr/bin/ditto "$bin_dir/SilentLightTrackpad" "$app_dir/Contents/MacOS/SilentLightTrackpad"
 /usr/bin/ditto "$project_dir/assets/AppIcon.icns" "$app_dir/Contents/Resources/AppIcon.icns"
 /usr/bin/ditto "$project_dir/LICENSE" "$app_dir/Contents/Resources/LICENSE"
+# Drop debug symbols so the binary carries no build-machine paths.
+/usr/bin/strip -S "$app_dir/Contents/MacOS/SilentLightTrackpad"
 
 /usr/bin/codesign --force --sign - "$app_dir"
 
