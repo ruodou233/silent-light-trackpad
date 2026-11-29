@@ -63,9 +63,7 @@ struct StreamIdentityTests {
         p.streamFeed([70, 70, 70, 40, 8], id: 2)
         p.lift()
         clean(p)
-        withKnownIssue("BUG: a mid-press touch-ID change releases and re-presses — one press becomes a double-click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("A finger's touch ID changing mid-drag is still one drag")
@@ -77,10 +75,8 @@ struct StreamIdentityTests {
         p.streamFeed([70, 40, 3], id: 2, x: 0.6)
         p.lift()
         clean(p)
-        withKnownIssue("BUG: a mid-drag touch-ID change drops the drag and starts a new press") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-            #expect(abs((p.clicks.first?.travel ?? 0) - 100) < 0.5, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
+        #expect(abs((p.clicks.first?.travel ?? 0) - 100) < 0.5, "\(p.report())")
     }
 
     @Test("A touch ID changing while the finger only hovers, then a click: exactly one click")
@@ -102,9 +98,7 @@ struct StreamIdentityTests {
         p.frame([thumb])
         p.lift()
         clean(p)
-        withKnownIssue("BUG: with a thumb resting, a mid-press touch-ID change releases and re-presses") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     /// The contact drops out of a single frame (an empty frame) while
@@ -417,9 +411,7 @@ struct StreamPressureTests {
         p.streamFeed([70, 70, 40, 8])
         p.lift()
         clean(p)
-        withKnownIssue("BUG (low): one 0 reading reads as a release — a held click becomes a double-click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("A resting thumb reading NaN throughout doesn't disturb the index's click")

@@ -122,6 +122,12 @@ public final class ClickEngine {
     // the up never reaches the tap.
     private var nativeHeld = false
     private var nativeHeldAt: Double = 0
+    // TOUCH-DATA GLITCHES (see cleanFrame): raw touch IDs the driver
+    // gave the tracked finger after re-identifying it mid-press, mapped
+    // to the ID the engine knows it by; and whether the last frame
+    // replayed a tracked finger that dropped out of it.
+    private var touchAliases: [Int32: Int32] = [:]
+    private var bridgedDropout = false
 
     public init(
         now: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime },
@@ -145,6 +151,7 @@ public final class ClickEngine {
     /// active states by the platform layer; an empty array ends the
     /// current touch session).
     public func processFrame(_ touches: [TouchSample]) {
+        let touches = cleanFrame(touches)
         // PALM REJECTION (matching native): macOS filters contacts
         // by size before anything else — a palm or the heel of a
         // hand is not a finger: it must not press, count as a
@@ -209,7 +216,9 @@ public final class ClickEngine {
         // A second finger that only rests (low pressure) never
         // disturbs an ongoing click or drag.
         if let fingerID, let tracked = fingers.first(where: { $0.id == fingerID }) {
-            if let presser = fingers.first(where: { $0.id != fingerID && max(0, $0.pressure) >= threshold }) {
+            // A non-finite reading is a sensor glitch, never a second
+            // finger pressing.
+            if let presser = fingers.first(where: { $0.id != fingerID && $0.pressure.isFinite && max(0, $0.pressure) >= threshold }) {
                 if buttonDown, nowProvider() - tapFiredDownAt > 0.1 {
                     // A second finger pressing while a pressure-path
                     // click is held: a chord — release ours and lock.
@@ -261,6 +270,56 @@ public final class ClickEngine {
         guard let candidate = fingers.max(by: { max(0, $0.pressure) < max(0, $1.pressure) }) else { return }
         fingerID = candidate.id
         handlePress(candidate)
+    }
+
+    /// TOUCH-DATA GLITCHES (from the stream-contact suite): real
+    /// hardware data is imperfect, and each glitch used to end the
+    /// press — one press became a double-click, a drag dropped halfway.
+    ///  * The driver re-identifies a contact mid-press (it briefly split
+    ///    or merged): the tracked ID vanishes and one new ID appears in
+    ///    the same frame within ~4 mm of it — closer than two fingertips
+    ///    can be. It is the same finger: keep calling it by the old ID,
+    ///    so its press, history and gate state carry on.
+    ///  * A latched drag's finger drops out of one frame while other
+    ///    fingers keep the stream going: replay its last sample for
+    ///    that frame. A real lift holds the drag one frame (~8 ms)
+    ///    longer, except at the pad's edge, where a vanishing finger
+    ///    slid off. A plain click is not bridged: its up must come the
+    ///    moment its finger lifts. (An EMPTY frame can't be bridged: a
+    ///    real lift is one empty frame and then silence, and the engine
+    ///    has no timer.)
+    ///  * NaN or negative readings are not pressures: the finger keeps
+    ///    its last reading.
+    private func cleanFrame(_ raw: [TouchSample]) -> [TouchSample] {
+        let rawIDs = Set(raw.map(\.id))
+        touchAliases = touchAliases.filter { rawIDs.contains($0.key) && !rawIDs.contains($0.value) }
+        var touches = raw.map { touch in
+            var touch = touch
+            touch.id = touchAliases[touch.id] ?? touch.id
+            return touch
+        }
+        var bridged = false
+        if let fingerID, !touches.contains(where: { $0.id == fingerID }),
+           let last = currentFingers.first(where: { $0.id == fingerID }) {
+            let newcomers = touches.indices.filter { i in !currentFingers.contains { $0.id == touches[i].id } }
+            if newcomers.count == 1, let heir = newcomers.first,
+               hypot(touches[heir].x - last.x, touches[heir].y - last.y) <= 0.04 {
+                touchAliases[touches[heir].id] = fingerID
+                touches[heir].id = fingerID
+            } else if dragLatched, !touches.isEmpty, !bridgedDropout,
+                      // Last seen at the pad's edge: it slid off, no dropout.
+                      min(last.x, last.y, 1 - last.x, 1 - last.y) > 0.02 {
+                touches.append(last)
+                bridged = true
+            }
+        }
+        bridgedDropout = bridged
+        return touches.map { touch in
+            guard touch.pressure.isNaN || touch.pressure < 0 else { return touch }
+            var touch = touch
+            touch.pressure = pressureHistory[touch.id]?.last?.p ?? 0
+            return touch
+        }
     }
 
     // MARK: - Native mouse events (the event-tap decisions)
@@ -429,6 +488,8 @@ public final class ClickEngine {
         lastTapEndedAt = -.infinity
         lastTapClicked = false
         nativeHeld = false
+        touchAliases = [:]
+        bridgedDropout = false
     }
 
     // MARK: - Gesture gate
@@ -689,7 +750,13 @@ public final class ClickEngine {
         // latched drag (above): its release line is ~10% of the
         // threshold — near zero — so a pressure dip mid-drag can
         // never let go early.
-        if buttonDown, pressure <= (dragLatched ? threshold * 0.1 : threshold * 0.7) {
+        // A held press reading exactly 0 for one frame straight from
+        // above the release line is a sensor dropout, not a release: a
+        // finger easing off passes through the values between. The next
+        // frame decides.
+        let releaseLine = dragLatched ? threshold * 0.1 : threshold * 0.7
+        let previous = pressureHistory[touch.id]?.dropLast().last?.p ?? 0
+        if buttonDown, pressure <= releaseLine, !(pressure == 0 && previous > releaseLine) {
             releaseButtonIfNeeded()
         }
     }
