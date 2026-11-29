@@ -674,9 +674,7 @@ struct RobustGlitchTests {
         #expect(p.violations().isEmpty, "\(p.report())")
         #expect(!rig.engine.buttonDown)
         #expect(!seen.contains { $0.isNaN || $0 < 0 }) // the UI meter never sees garbage
-        withKnownIssue("BUG (low): one invalid frame reads as a release — a held click becomes a double-click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("Invalid readings on a hovering finger never click or stick")
@@ -810,10 +808,8 @@ struct RobustGlitchTests {
         p.frame([thumb])
         p.lift()
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG (low): a one-frame touch dropout drops a latched drag short of its target") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-            #expect(abs((p.clicks.last?.travel ?? 0) - 150) < 0.001, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
+        #expect(abs((p.clicks.last?.travel ?? 0) - 150) < 0.001, "\(p.report())")
     }
 
     @Test("Touch IDs reused for a new finger after a lift start a clean new press")

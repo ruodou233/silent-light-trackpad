@@ -223,6 +223,27 @@ light click is completely silent / feel-less.
      finger resting, the 3-frame dwell restarts only on a real dip
      (below 90% of the threshold), so a light press wavering at the
      threshold still clicks.
+   - Imperfect touch data (from the stream-contact suite): real
+     hardware glitches each ended the press, so one press became a
+     double-click or a drag dropped halfway. Now: a touch ID that
+     changes mid-press (one new ID appearing within ~4 mm of the
+     vanished tracked one, in the same frame) is the same finger; a
+     latched drag's finger missing from one frame while other fingers
+     stay on the glass is bridged for that frame (a real lift beside a
+     resting finger drops the drag one frame, ~8 ms, later, except at
+     the pad's edge, where the finger slid off; a plain click still
+     releases the moment its finger lifts); NaN or negative
+     readings keep the finger's last reading; one exact-0 reading
+     straight from a held press is a dropout, decided by the next
+     frame; and a resting finger's non-finite reading never counts as
+     a chord. Still open: an EMPTY frame (the only finger drops out)
+     can't be bridged, as a real lift is one empty frame and then
+     silence (checked in the device recording) and the engine has no
+     timer. Easing a latched drag off without lifting also still
+     holds it: a still, relaxed finger pausing mid-drag looks the
+     same (40% of the 30 g preset is pointing pressure), and
+     releasing there would bring back the dropped drags the latch
+     fixed.
 3. `Sources/AppDelegate.swift` — the haptics menu item is no longer a
    disabled status label. Upstream it was created with `action: nil` and
    `isEnabled = false` ("Haptics: fully disabled"), so its state could
