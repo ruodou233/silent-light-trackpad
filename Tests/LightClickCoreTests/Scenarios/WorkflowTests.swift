@@ -523,9 +523,7 @@ struct WorkflowPersonaSessionTests {
         }
         p.lift()
         #expect(p.clicks.count == 1, "\(p.report())")
-        withKnownIssue("BUG: a swallowed native press whose up comes > 0.15 s after our release leaks an unpaired mouse-up") {
-            #expect(p.violations().isEmpty, "\(p.report())")
-        }
+        #expect(p.violations().isEmpty, "\(p.report())")
     }
 }
 

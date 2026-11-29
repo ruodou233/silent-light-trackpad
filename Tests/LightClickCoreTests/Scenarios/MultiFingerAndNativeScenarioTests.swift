@@ -535,9 +535,7 @@ struct ChordAndHandOffScenarioTests {
         performer.lift()
         #expect(performer.clicks.count == 1, "\(performer.report())")
         #expect(Invariants.check(performer.events, doubleClickInterval: 0.5, settled: true).isEmpty, "\(performer.report())")
-        withKnownIssue("BUG: native down swallowed, but its up passes through after a chord held > 0.15 s (unpaired up)") {
-            #expect(performer.violations().isEmpty, "\(performer.report())")
-        }
+        #expect(performer.violations().isEmpty, "\(performer.report())")
     }
 
     /// A chord during a drag (the hand grips harder while moving a
@@ -669,15 +667,13 @@ struct ChordAndHandOffScenarioTests {
         let upSwallowed = rig.nativeUp()
         #expect(Invariants.check(performer.events, doubleClickInterval: 0.5, settled: true).isEmpty, "\(performer.report())")
         #expect(!performer.engine.buttonDown)
-        withKnownIssue("BUG: three-finger drag: macOS's own down is swallowed mid-gesture but its drags and up pass through") {
-            // Either the whole native drag passes untouched…
-            let passedWhole = !downSwallowed && !upSwallowed && dragsSwallowed == 0 && performer.clicks.isEmpty
-            // …or the engine re-posts all of it as one press of its own.
-            let replacedWhole = downSwallowed && upSwallowed && dragsPassed == 0
-                && performer.clicks.count == 1 && performer.clicks[0].isDrag
-            #expect(passedWhole || replacedWhole,
-                    "down \(downSwallowed ? "swallowed" : "passed"), up \(upSwallowed ? "swallowed" : "passed"), drags passed \(dragsPassed) swallowed \(dragsSwallowed)\n\(performer.report())")
-        }
+        // Either the whole native drag passes untouched…
+        let passedWhole = !downSwallowed && !upSwallowed && dragsSwallowed == 0 && performer.clicks.isEmpty
+        // …or the engine re-posts all of it as one press of its own.
+        let replacedWhole = downSwallowed && upSwallowed && dragsPassed == 0
+            && performer.clicks.count == 1 && performer.clicks[0].isDrag
+        #expect(passedWhole || replacedWhole,
+                "down \(downSwallowed ? "swallowed" : "passed"), up \(upSwallowed ? "swallowed" : "passed"), drags passed \(dragsPassed) swallowed \(dragsSwallowed)\n\(performer.report())")
     }
 }
 

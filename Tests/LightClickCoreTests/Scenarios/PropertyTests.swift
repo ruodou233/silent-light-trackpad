@@ -666,14 +666,7 @@ struct PropertySessionTests {
                 + (Set(downs).count == downs.count ? [] : ["event numbers reused across presses: \(downs)"])
             if !problems.isEmpty {
                 let report = "seed \(seed) (\(env)) failed after:\n  \(done.joined(separator: "\n  "))\n\(p.report(problems, limit: 60))"
-                // Shrunk to PropertyReproducerTests.lostTapClickUpLeaksALaterUp.
-                if env.lostTapUps, problems.allSatisfy({ $0.contains("native down was swallowed but its up was passed through") }) {
-                    withKnownIssue("BUG: after a tap click whose up was lost, a later swallowed native press has its up passed through") {
-                        Issue.record(Comment(rawValue: report))
-                    }
-                } else {
-                    Issue.record(Comment(rawValue: report))
-                }
+                Issue.record(Comment(rawValue: report))
                 return
             }
         }

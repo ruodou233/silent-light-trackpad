@@ -318,11 +318,7 @@ struct LifecycleEventTapTests {
         p.perform(.click(kind == .jab ? .jab() : kind == .firm ? .firm() : .light()))
         #expect(p.clicks.count == 1, "\(p.report())")
         #expect(problems(rig).isEmpty, "\(problems(rig))")
-        withKnownIssue("BUG: a stale passed-through native press makes a later jab's native up leak unpaired to apps") {
-            #expect(p.violations().isEmpty, "\(p.report())")
-        } when: {
-            kind == .jab
-        }
+        #expect(p.violations().isEmpty, "\(p.report())")
     }
 
     @Test("A native down delivered twice while our click is held adds nothing")
@@ -369,10 +365,8 @@ struct LifecycleEventTapTests {
         p.lift()
         #expect(problems(rig).isEmpty, "\(problems(rig))")
         #expect(swallowed == upSwallowed, "a native press is swallowed or passed whole")
-        withKnownIssue("BUG (low): a late native down for a press we already released fires a second click and pulse") {
-            #expect(rig.output.events.count == mark, "\(p.report())")
-            #expect(p.clicks.count == 1)
-        }
+        #expect(rig.output.events.count == mark, "\(p.report())")
+        #expect(p.clicks.count == 1)
     }
 
     /// The tap is re-enabled after a timeout and the native up of a
@@ -390,9 +384,7 @@ struct LifecycleEventTapTests {
         rig.advance(0.2)
         let upSwallowed = rig.nativeUp()
         #expect(problems(rig).isEmpty, "\(problems(rig))")
-        withKnownIssue("BUG (low): a native up delayed past the 150 ms echo window leaks to apps without its down") {
-            #expect(upSwallowed)
-        }
+        #expect(upSwallowed)
     }
 
     @Test("Tap disabled mid-drag: moves it missed aren't dragged; after re-enable the drag resumes as the same press")
