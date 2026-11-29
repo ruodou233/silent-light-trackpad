@@ -131,12 +131,24 @@ public final class ClickEngine {
     // until its up arrives; while it is, the pressure path must not
     // post a second down on top of it. Refreshed by native drags
     // (tap-and-drag); expires 0.5 s after the last of them in case
-    // the up never reaches the tap.
+    // the up never reaches the tap — except while the finger whose
+    // landing macOS posted it for stays down: macOS holds it until
+    // that finger lifts (a tap-and-drag paused, still).
     private var nativeHeld = false
     private var nativeHeldAt: Double = 0
     // THRESHOLD CHANGE: the finger that must ease off before it can
     // press again (see threshold).
     private var rearmFingerID: Int32?
+    private var nativeHeldBy: Int32?
+    // When macOS's tap click for a tap we had clicked came as the
+    // next finger landed: that touch is a double tap's second, and
+    // macOS posts its second click as the finger lifts.
+    private var tapClickAtLanding = -Double.infinity
+    // NATIVE PAIRING: the last native down was swallowed and its up
+    // has not come yet. Apps must see a native press whole or not at
+    // all, however late its up arrives (a fixed echo window leaked
+    // the ups of presses held past it).
+    private var nativeDownSwallowed = false
 
     public init(
         now: @escaping () -> Double = { ProcessInfo.processInfo.systemUptime },
@@ -287,11 +299,19 @@ public final class ClickEngine {
     /// another input source and must pass through untouched.
     public func handleNativeMouseDown() -> Bool {
         endSessionIfStreamStopped()
+        let swallow = decideNativeMouseDown()
+        nativeDownSwallowed = swallow
+        if swallow { nativeHeld = false }
+        return swallow
+    }
+
+    private func decideNativeMouseDown() -> Bool {
         if buttonDown {
             // Our click is already down — the usual order, since the
             // light pressure click fires before the finger reaches
             // Apple's heavier native threshold. Swallow the native
             // press so one press stays one click.
+            if let fingerID { markPhysical(fingerID) }
             return true
         }
         let now = nowProvider()
@@ -300,23 +320,22 @@ public final class ClickEngine {
         // lands, or with only fingers that were already resting — is
         // macOS's tap click for it, not a jab.
         if now - lastTapEndedAt <= 0.5, activeTouchCount == 0 || isTapClickMoment(now) {
-            if lastTapClicked, activeTouchCount > 0 {
-                // The tap was a light press we already clicked for,
-                // and the press comes as the next finger lands:
-                // macOS's tap click is a duplicate — swallow it and
-                // its up. (With nothing on the glass it may as well
-                // be a mouse; that passes, as before.)
-                ignoreNativeMouseUpUntil = max(ignoreNativeMouseUpUntil, now + 0.15)
+            if lastTapClicked, activeTouchCount > 0 || isTapClickTiming(now) {
+                // The tap was a light press we already clicked for:
+                // with Tap to click on, macOS answers the same touch
+                // with a click of its own (as the next finger lands,
+                // or after the lift) — a duplicate. Swallow it (its
+                // up follows), once per tap: a later press is not it.
+                if activeTouchCount > 0 { tapClickAtLanding = now }
+                lastTapEndedAt = -.infinity
                 return true
-            }
-            if lastTapClicked {
-                holdNative(now)
-                return false
             }
             // A tap too light for our click: macOS's own tap click,
             // silent, with its double tap and tap-and-drag. Let it
-            // through untouched.
+            // through untouched. (After a tap we clicked, with nothing
+            // on the glass and off macOS's timing: a mouse — passes.)
             holdNative(now)
+            nativeHeldBy = currentFingers.first { (touchLandedAt[$0.id] ?? -.infinity) >= lastTapEndedAt }?.id
             return false
         }
         if activeTouchCount == 0 {
@@ -341,13 +360,50 @@ public final class ClickEngine {
             // not ours; pass it through. And never answer during a
             // classified scroll/gesture: a native press surfacing
             // mid-scroll is swallowed, not converted into our click.
+            if currentFingers.contains(where: { touchClicked.contains($0.id) }) {
+                // Our click already answered this touch and released
+                // (the native press reached the tap late): swallow it,
+                // never a second click.
+                return true
+            }
+            guard let jabber = jabbingFinger(now) else {
+                // No finger on the glass is pressing: an external
+                // mouse clicking while fingers rest, or macOS's own
+                // three-finger drag. Not a press of ours — pass it.
+                holdNative(now)
+                return false
+            }
             if !waitForAllFingersToLift, !gestureMoved {
+                // Credit the click to the finger that jabbed, not a
+                // resting one the engine happened to be watching.
+                fingerID = jabber.id
+                markPhysical(jabber.id)
                 fireButtonDown(fromTap: true)
             }
             return true
         }
         holdNative(now)
         return false
+    }
+
+    /// FAST-JAB: the finger behind a native press that beat its
+    /// pressure frame — one pressing right now, or else the finger
+    /// that landed last, within 0.1 s (a jab lands and trips macOS's
+    /// click within a frame or two). Three or more fingers landing
+    /// together are macOS's three-finger drag, never a jab.
+    private func jabbingFinger(_ now: Double) -> TouchSample? {
+        if let pressing = currentFingers.first(where: { isCoPressing($0) }) { return pressing }
+        let landed = { (finger: TouchSample) in self.touchLandedAt[finger.id] ?? -.infinity }
+        guard let last = currentFingers.max(by: { landed($0) < landed($1) }), now - landed(last) <= 0.1,
+              currentFingers.filter({ landed(last) - landed($0) <= 0.1 }).count < 3 else { return nil }
+        return last
+    }
+
+    /// A press that tripped macOS's own click is a physical click, not
+    /// a tap: macOS posts no tap click for it, so it must not be
+    /// remembered as one.
+    private func markPhysical(_ id: Int32) {
+        touchLandedPos[id] = nil
     }
 
     /// Whether every finger on the glass either was there before the
@@ -363,23 +419,40 @@ public final class ClickEngine {
         }
     }
 
+    /// With nothing on the glass, whether a native press comes when
+    /// macOS posts a tap's click (device recording): after its
+    /// double-tap wait, 0.22–0.25 s after the lift; or as the finger
+    /// lifts (≤ 30 ms) when the tap is a double tap's second. A mouse
+    /// clicking at any other moment passes.
+    private func isTapClickTiming(_ now: Double) -> Bool {
+        let sinceLift = now - lastTapEndedAt
+        return (0.18 ... 0.28).contains(sinceLift)
+            || (sinceLift <= 0.05 && lastTapEndedAt - tapClickAtLanding <= 0.35)
+    }
+
     private func holdNative(_ now: Double) {
         nativeHeld = true
         nativeHeldAt = now
+        nativeHeldBy = nil
     }
 
     /// Whether a native press we let through is still held by macOS
     /// (see nativeHeld).
     private var nativePressHeld: Bool {
-        nativeHeld && nowProvider() - nativeHeldAt <= 0.5
+        nativeHeld && (nowProvider() - nativeHeldAt <= 0.5 || currentFingers.contains { $0.id == nativeHeldBy })
     }
 
     /// A native left-mouse-up reached the event tap. Returns true
-    /// when it must be swallowed: it pairs with a held synthetic
-    /// click, or it is the native echo of a click we just released.
-    /// The up of a native press we let through always passes too.
+    /// when it must be swallowed: its down was swallowed, it pairs
+    /// with a held synthetic click, or it is the native echo of a
+    /// click we just released. The up of a native press we let
+    /// through always passes.
     public func handleNativeMouseUp() -> Bool {
-        if nativeHeld, !buttonDown {
+        if nativeDownSwallowed {
+            nativeDownSwallowed = false
+            return true
+        }
+        if nativeHeld {
             nativeHeld = false
             return false
         }

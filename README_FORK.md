@@ -178,6 +178,31 @@ light click is completely silent / feel-less.
      clicked again (a phantom double-click). A finger that already
      clicked now has to ease below the new release line first; the
      new preset applies from its next press.
+   - Native pairing round (Tap to click kept ON): a light click is
+     also a tap to macOS, which then posts its own click — 0.22–0.25 s
+     after the lift, or as the finger lifts when the tap is a double
+     tap's second (both measured in the recording). It passed with
+     nothing on the glass, so one light click reached apps as two and
+     a light double click as a triple. macOS's tap click for a tap our
+     click already answered is now swallowed (down and up) at those
+     moments, once per tap; a mouse clicking at any other moment
+     still passes. A native up now follows its own down — swallowed
+     if its down was, passed if its down was — however late it comes
+     (the 0.15 s echo window leaked the ups of firm presses held past
+     it, and a lost up made a later press's up leak). A tap-and-drag
+     paused longer than 0.5 s is held for as long as its finger stays
+     down, so a press during the pause no longer posts our down on top
+     of macOS's held one. Fast-jab path: a late native press for a
+     touch we already clicked is swallowed, never a second click; a
+     native press with no finger pressing or just landed alone — a
+     mouse clicking while fingers rest, macOS's three-finger drag —
+     passes untouched (it used to become a cut-short click that
+     vibrated); and a jab's click is credited to the jabbing finger,
+     not a resting thumb, so a double jab beside a thumb is a
+     double click with both pulses. Left open: a firm click beside a
+     resting thumb whose 3-frame dwell fires before macOS's own click
+     stays silent — pulsing then would need the haptic later than its
+     down.
 3. `Sources/AppDelegate.swift` — the haptics menu item is no longer a
    disabled status label. Upstream it was created with `action: nil` and
    `isEnabled = false` ("Haptics: fully disabled"), so its state could

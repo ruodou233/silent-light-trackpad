@@ -45,11 +45,9 @@ struct PropertyReproducerTests {
 
         let rested = doubleJab(thumb: thumb)
         #expect(rested.violations().isEmpty, "\(rested.report())")
-        withKnownIssue("BUG: a jab beside a resting thumb is credited to the thumb; the next jab within 0.5 s passes as macOS's tap click and gets no click of ours") {
-            #expect(rested.clicks.map(\.clickState) == [1, 2], "\(rested.report())")
-            #expect(rested.leakedNativePresses == 0, "macOS's own press reached apps\n\(rested.report())")
-            #expect(rested.events.filter { if case .haptic = $0 { true } else { false } }.count == 4, "both jabs vibrate")
-        }
+        #expect(rested.clicks.map(\.clickState) == [1, 2], "\(rested.report())")
+        #expect(rested.leakedNativePresses == 0, "macOS's own press reached apps\n\(rested.report())")
+        #expect(rested.events.filter { if case .haptic = $0 { true } else { false } }.count == 4, "both jabs vibrate")
     }
 
     /// Found by the random-session property with lost tap-click ups:
@@ -85,8 +83,6 @@ struct PropertyReproducerTests {
 
         let lost = session(loseUp: true)
         #expect(lost.clicks.count == 1, "\(lost.report())")
-        withKnownIssue("BUG: after a tap click whose up was lost, a later swallowed native press has its up passed through") {
-            #expect(lost.violations().isEmpty, "\(lost.report())")
-        }
+        #expect(lost.violations().isEmpty, "\(lost.report())")
     }
 }

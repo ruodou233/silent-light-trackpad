@@ -431,10 +431,8 @@ struct EnvMatrixTapToClickTests {
         mac.wait(0.6)
         let apps = mac.apps()
         #expect(mac.haptics == 2, "\(mac.report())")
-        withKnownIssue("BUG: with Tap to click ON, macOS's tap click for our own light click passes when nothing is on the glass (one press → two clicks)") {
-            #expect(apps.problems.isEmpty, "\(mac.report())")
-            #expect(apps.presses == 1, "\(mac.report())")
-        } when: { tapToClick }
+        #expect(apps.problems.isEmpty, "\(mac.report())")
+        #expect(apps.presses == 1, "\(mac.report())")
     }
 
     /// Double-click to select a word with two quick light presses.
@@ -453,10 +451,8 @@ struct EnvMatrixTapToClickTests {
         mac.wait(0.6)
         let apps = mac.apps()
         #expect(mac.p.clicks.map(\.clickState) == [1, 2], "\(mac.report())")
-        withKnownIssue("BUG: with Tap to click ON, a light double-click gets macOS's double-tap click on top — apps see a triple click (selects the line)") {
-            #expect(apps.problems.isEmpty, "\(mac.report())")
-            #expect(apps.presses == 2, "\(mac.report())")
-        } when: { tapToClick }
+        #expect(apps.problems.isEmpty, "\(mac.report())")
+        #expect(apps.presses == 2, "\(mac.report())")
     }
 
     /// Tap, then 0.1 s later the same finger lands and makes a light
@@ -497,10 +493,8 @@ struct EnvMatrixTapToClickTests {
         mac.lift()
         mac.wait(0.6)
         let apps = mac.apps()
-        withKnownIssue("BUG: a tap-and-drag paused > 0.5 s: the press that follows posts our down on top of macOS's held tap press (double down, orphan up)") {
-            #expect(apps.problems.isEmpty, "\(mac.report())")
-            #expect(apps.presses == 1, "\(mac.report())")
-        } when: { tapToClick }
+        #expect(apps.problems.isEmpty, "\(mac.report())")
+        #expect(apps.presses == 1, "\(mac.report())")
     }
 }
 
@@ -537,10 +531,8 @@ struct EnvMatrixForceClickTests {
         mac.wait(0.6)
         let apps = mac.apps()
         #expect(apps.problems.isEmpty, "\(mac.report())")
-        withKnownIssue("BUG: a late native down after our click released is answered with a second click (one press → double-click, 4 haptics)") {
-            #expect(apps.presses == 1, "\(mac.report())")
-            #expect(mac.haptics == 2, "\(mac.report())")
-        }
+        #expect(apps.presses == 1, "\(mac.report())")
+        #expect(mac.haptics == 2, "\(mac.report())")
     }
 
     /// A firm press that drags (fingertip roll dip mid-slide, below
@@ -671,12 +663,10 @@ struct EnvMatrixUnmatchedNativeTests {
         mac.post(down: false, .threeFinger)
         mac.wait(0.6)
         let apps = mac.apps()
-        withKnownIssue("BUG: three-finger drag: macOS's down is swallowed (and may vibrate) but its drags/up pass — apps see a broken drag") {
-            #expect(apps.problems.isEmpty, "\(mac.report())")
-            #expect(apps.presses == 1, "\(mac.report())")
-            #expect(dragsSwallowed == 0 || dragsSwallowed == drags, "drags split: \(dragsSwallowed)/\(drags) swallowed\n\(mac.report())")
-            #expect(mac.haptics == 0, "\(mac.report())")
-        }
+        #expect(apps.problems.isEmpty, "\(mac.report())")
+        #expect(apps.presses == 1, "\(mac.report())")
+        #expect(dragsSwallowed == 0 || dragsSwallowed == drags, "drags split: \(dragsSwallowed)/\(drags) swallowed\n\(mac.report())")
+        #expect(mac.haptics == 0, "\(mac.report())")
     }
 
     /// A USB/Bluetooth mouse clicks while fingers rest on the
@@ -696,11 +686,9 @@ struct EnvMatrixUnmatchedNativeTests {
         mac.wait(0.6)
         let apps = mac.apps()
         #expect(apps.presses == 1, "\(mac.report())")
-        withKnownIssue("BUG: a mouse click while a finger rests on the trackpad is converted into our click — cut short, and it vibrates the trackpad") {
-            #expect(apps.problems.isEmpty, "\(mac.report())")
-            #expect(mac.swallowedNatives == 0, "the mouse's events must pass\n\(mac.report())")
-            #expect(mac.haptics == 0, "\(mac.report())")
-        }
+        #expect(apps.problems.isEmpty, "\(mac.report())")
+        #expect(mac.swallowedNatives == 0, "the mouse's events must pass\n\(mac.report())")
+        #expect(mac.haptics == 0, "\(mac.report())")
     }
 
     /// Two-finger tap (secondary click: macOS posts right-button

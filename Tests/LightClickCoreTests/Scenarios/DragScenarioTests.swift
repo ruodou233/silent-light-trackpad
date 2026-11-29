@@ -895,9 +895,7 @@ struct DragScenarioTests {
         performer.lift()
 
         #expect(performer.trace.contains { $0.contains("native leftMouseDown → swallowed") }, "macOS's own click never went down")
-        withKnownIssue("BUG: native up of a swallowed native press leaks after a chord release (> 150 ms later)") {
-            expectClean(performer)
-        }
+        expectClean(performer)
         withKnownIssue("BUG: a resting thumb pressing past the threshold mid-drag drops a latched drag (chord release)") {
             expectOutcome(dragProblems(performer, minDrags: 40, minExcursion: 280, dropAt: drop, notReleasedBefore: dropTime),
                           performer)

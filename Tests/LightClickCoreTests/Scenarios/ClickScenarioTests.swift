@@ -350,10 +350,8 @@ struct SingleClickScenarioTests {
         p.lift()
 
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: a native down arriving after the pressure click already released is converted into a second click (one tap → double-click)") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-            #expect(p.states == [1])
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
+        #expect(p.states == [1])
     }
 
     /// Same late native press, but it arrives just after the finger
