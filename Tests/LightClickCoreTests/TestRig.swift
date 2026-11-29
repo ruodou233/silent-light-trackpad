@@ -58,6 +58,9 @@ final class TestRig {
     let engine: ClickEngine
 
     let doubleClickInterval: Double
+    /// Seconds the clock steps before each frame. Real frames are
+    /// never simultaneous, and the resting-finger dwell is a duration.
+    var frameStep = 0.0
 
     init(threshold: Double = 50, doubleClickInterval: Double = 0.5) {
         let clock = self.clock
@@ -86,10 +89,11 @@ final class TestRig {
 
     /// Feed one frame of touches.
     func frame(_ touches: TouchSample...) {
-        engine.processFrame(touches)
+        frame(touches)
     }
 
     func frame(_ touches: [TouchSample]) {
+        clock.time += frameStep
         engine.processFrame(touches)
     }
 
@@ -142,7 +146,9 @@ final class TestRig {
 @MainActor
 class EngineTestCase: XCTestCase {
     func makeRig(threshold: Double = 50, doubleClickInterval: Double = 0.5) -> TestRig {
-        TestRig(threshold: threshold, doubleClickInterval: doubleClickInterval)
+        let rig = TestRig(threshold: threshold, doubleClickInterval: doubleClickInterval)
+        rig.frameStep = 0.008 // ~120 Hz
+        return rig
     }
 }
 #endif
