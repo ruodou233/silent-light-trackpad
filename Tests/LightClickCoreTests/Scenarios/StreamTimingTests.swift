@@ -281,9 +281,7 @@ struct StreamTimingRuleTests {
         }
         let p = perform(script, frames: uniform(hz, script.duration))
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: the multi-touch dwell counts frames, not time — a 32 ms light press with a resting thumb is dropped at 60 Hz") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        } when: { hz < 90 }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     /// A first finger has rested 0.15 s (too long ago to be a
@@ -301,9 +299,7 @@ struct StreamTimingRuleTests {
         }
         let p = perform(script, frames: uniform(hz, script.duration))
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: at 240 Hz a 16 ms landing spike lasts 4 frames and passes the 3-frame dwell") {
-            #expect(p.clicks.isEmpty, "\(p.report())")
-        } when: { hz > 120 }
+        #expect(p.clicks.isEmpty, "\(p.report())")
     }
 
     /// The main thread stalls while the thumb comes to rest and the

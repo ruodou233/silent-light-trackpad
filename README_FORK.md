@@ -66,9 +66,11 @@ light click is completely silent / feel-less.
      if any finger travels ~2 mm from where the multi-touch sequence
      began, the sequence is a scroll/gesture and clicks are
      suppressed until all fingers lift; a genuine press with a
-     resting finger must additionally hold the threshold for 3
-     frames, which filters out the landing spike when fingers come
-     down to scroll. Single-finger presses are unchanged and still
+     resting finger must additionally hold the threshold for 15 ms
+     (the 3rd frame at ~120 Hz), which filters out the landing spike
+     when fingers come down to scroll. It was a count of 3 frames,
+     which dropped a quick press on a 60 Hz stream and passed a
+     16 ms spike on a 240 Hz one; it is now timed. Single-finger presses are unchanged and still
      fire instantly; the same gate also covers most three-finger
      gesture cases.
    - Drag event numbers: even with the latch, tab drags in
@@ -161,6 +163,21 @@ light click is completely silent / feel-less.
      its own. Fixture: `Tests/LightClickCoreTests/Fixtures/
      tap-to-click-session.jsonl` (50 s of the recording; replays with
      no output).
+   - Sleep mid-press: closing the lid stops the touch frames with no
+     "all lifted" frame, so the engine woke still holding the button —
+     an external mouse's moves became drags and its clicks were
+     swallowed — or still locked, or still classifying a reused touch
+     ID as scrolling. The app now resets the engine (posting the up of
+     anything held) on sleep, screen lock, session switch and wake;
+     and the engine itself ends a session after 1 s with no touch
+     frame (frames flow every few ms while anything touches), before
+     handling the next frame or mouse event.
+   - Lowering the preset mid-release: the preset menu is clicked with
+     our own light click, so a lower preset landed while that finger
+     was still easing off, and the finger — now above the new line —
+     clicked again (a phantom double-click). A finger that already
+     clicked now has to ease below the new release line first; the
+     new preset applies from its next press.
 3. `Sources/AppDelegate.swift` — the haptics menu item is no longer a
    disabled status label. Upstream it was created with `action: nil` and
    `isEnabled = false` ("Haptics: fully disabled"), so its state could

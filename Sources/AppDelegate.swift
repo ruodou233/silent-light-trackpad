@@ -245,9 +245,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             center.addObserver(self, selector: #selector(recoverAfterSystemTransition(_:)), name: name, object: nil)
         }
+        // Touch frames stop mid-press with no "all lifted" frame: let go
+        // of anything held so apps aren't left with a held button.
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            center.addObserver(self, selector: #selector(releaseForSystemTransition(_:)), name: name, object: nil)
+        }
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(releaseForSystemTransition(_:)),
+            name: Notification.Name("com.apple.screenIsLocked"), object: nil
+        )
+    }
+
+    @objc private func releaseForSystemTransition(_ notification: Notification) {
+        engine.core.reset()
     }
 
     @objc private func recoverAfterSystemTransition(_ notification: Notification) {
+        engine.core.reset()
         guard !isRestorePending else {
             refreshMenu()
             return

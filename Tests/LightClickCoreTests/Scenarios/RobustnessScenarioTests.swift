@@ -498,9 +498,7 @@ struct RobustThresholdTests {
         p.lift()
         #expect(changed)
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: lowering the threshold re-arms a finger that is still easing off — phantom double-click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("Lowering the threshold while a click is held keeps it held; it releases at the new line")

@@ -68,10 +68,10 @@ fileprivate let eightHours = 8.0 * 3600
 // MARK: - Sleep and wake
 
 /// The lid closes: touch frames just stop. If the last frame had a
-/// finger down, no "all lifted" frame may ever come; on wake the app
-/// leaves a running engine alone (AppDelegate.recoverAfterSystemTransition
-/// only starts a stopped one), so the engine resumes with whatever
-/// it held.
+/// finger down, no "all lifted" frame may ever come. The app resets
+/// the engine on sleep and wake (AppDelegate); these tests leave it
+/// running, as a clock that counts sleep would see it, so the core's
+/// own stale-stream guard must end the old session.
 @MainActor
 @Suite("Lifecycle: sleep and wake")
 struct LifecycleSleepWakeTests {
@@ -146,11 +146,9 @@ struct LifecycleSleepWakeTests {
         let swallowed = rig.move(to: ClickPoint(x: 700, y: 400))
         rig.advance(0.01)
         rig.move(to: ClickPoint(x: 760, y: 380))
-        withKnownIssue("BUG: a click held when the lid closed stays held after wake — the next mouse movement drags") {
-            #expect(!swallowed)
-            #expect(drags(Array(rig.output.events[mark...])).isEmpty, "\(p.report())")
-            #expect(!rig.engine.buttonDown)
-        }
+        #expect(!swallowed)
+        #expect(drags(Array(rig.output.events[mark...])).isEmpty, "\(p.report())")
+        #expect(!rig.engine.buttonDown)
     }
 
     @Test("Lid closed with a click held: after wake, an external mouse click must reach apps")
@@ -160,10 +158,8 @@ struct LifecycleSleepWakeTests {
         feed(p, [8, 40, 70, 70])
         p.wait(eightHours)
         let result = p.externalMouseClick()
-        withKnownIssue("BUG: a click held when the lid closed stays held after wake — the mouse's click is swallowed") {
-            #expect(!result.down)
-            #expect(!result.up)
-        }
+        #expect(!result.down)
+        #expect(!result.up)
     }
 
     /// A two-finger scroll is under way when the lid closes; after
@@ -182,9 +178,7 @@ struct LifecycleSleepWakeTests {
         p.wait(eightHours)
         p.perform(.click(Press(finger: 1, x: 0.3, y: 0.3)))
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: a scroll classification from before sleep sticks to a reused touch ID and drops the click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("Lid closed with a silent click held (thumb resting): the wake lift releases it silently")
@@ -647,17 +641,12 @@ struct LifecycleSettingsTests {
             }
         }
         p.lift()
-        guard let changedAt else {
+        guard changedAt != nil else {
             Issue.record("the menu click never released")
             return
         }
-        let rearms = curve[(changedAt + 1)...].contains { $0 >= c.to }
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: lowering the threshold re-arms a finger that is still easing off — phantom double-click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        } when: {
-            rearms
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("Raising the preset under a held click still above the new release line: held, released at the new line")
@@ -773,9 +762,7 @@ struct LifecycleSettingsTests {
         p.frame([thumb])
         p.lift()
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: lowering the threshold re-arms an easing finger even beside a resting thumb") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("Preset changed while the app is stopped: the first press after start uses the new preset")

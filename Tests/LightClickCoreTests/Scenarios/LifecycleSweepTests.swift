@@ -13,8 +13,8 @@ import Testing
 //    glass — start() on wake recovery or an Accessibility re-grant
 //    can land mid-gesture — and the gesture carries on;
 //  * sleep: the lid closes, so touch frames just stop (no empty
-//    "all lifted" frame, no reset: a running engine is left alone
-//    on wake, see AppDelegate.recoverAfterSystemTransition), the
+//    "all lifted" frame, and no reset — the app resets on sleep and
+//    wake, this models a clock that counts sleep without it), the
 //    clock jumps 8 h, and the first thing after wake is a new
 //    finger's light click. The fingers that were down are gone.
 //
@@ -360,14 +360,10 @@ struct LifecycleSweepTests {
         #expect(woke.violations().isEmpty, "\(woke.report())")
         expectSettledClean(rig, "\(i.testDescription) after wake")
         let newDowns = Array(rig.output.events[mark...]).filter { if case .down = $0 { true } else { false } }
-        withKnownIssue("BUG: a two-finger lock from before sleep survives wake and swallows the first click") {
-            #expect(newDowns.count == 1, "\(i.testDescription)\n\(woke.report())")
-            if case let .down(_, _, state, number)? = newDowns.first {
-                #expect(state == 1)
-                #expect(number == previous + 1)
-            }
-        } when: {
-            i.phase == .locked
+        #expect(newDowns.count == 1, "\(i.testDescription)\n\(woke.report())")
+        if case let .down(_, _, state, number)? = newDowns.first {
+            #expect(state == 1)
+            #expect(number == previous + 1)
         }
     }
 }
