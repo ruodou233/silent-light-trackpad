@@ -161,6 +161,26 @@ light click is completely silent / feel-less.
      its own. Fixture: `Tests/LightClickCoreTests/Fixtures/
      tap-to-click-session.jsonl` (50 s of the recording; replays with
      no output).
+   - Resting-thumb round (from the workflow scenarios): the
+     two-finger lock lasted until EVERY finger lifted, so with a
+     thumb or the other hand resting every click stayed dead after
+     any right-click, and the finger left on the glass could not
+     click the menu item it slid to. The lock now covers only the
+     fingers of the two-finger click/tap and ends once one of them
+     lifts and the rest ease below half the threshold. The scroll
+     gate no longer mistakes a resting thumb for a scrolling finger:
+     fingers count as a scroll only when they move within 0.1 s of
+     each other (pointing, then the thumb settling, is not a scroll);
+     travel counts within 0.5 s (a slow drift is not movement); a
+     one-frame position glitch that snaps back is ignored (two
+     fingers jumping together still classify a flick at once); and
+     the classification ends when the fingers that were scrolling
+     lift, even if a thumb they dragged along stays. A thumb the
+     sensor loses for a frame keeps its landing time, so the
+     index's click is no longer read as a two-finger tap. With a
+     finger resting, the 3-frame dwell restarts only on a real dip
+     (below 90% of the threshold), so a light press wavering at the
+     threshold still clicks.
 3. `Sources/AppDelegate.swift` — the haptics menu item is no longer a
    disabled status label. Upstream it was created with `action: nil` and
    `isEnabled = false` ("Haptics: fully disabled"), so its state could

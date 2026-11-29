@@ -182,9 +182,7 @@ struct StreamIdentityTests {
         p.frame([thumb])
         p.lift()
         clean(p)
-        withKnownIssue("BUG: a resting thumb that flickers out re-'lands' — the index's click is misread as a multi-finger tap") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("A resting thumb flickering out while the index holds a click changes nothing")
@@ -642,9 +640,7 @@ struct StreamPositionTests {
         p.frame([drifted])
         p.lift()
         clean(p)
-        withKnownIssue("BUG: a resting thumb's slow drift (≥ 2 mm over seconds) plus pointing reads as a two-finger scroll — light clicks die") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("A resting thumb drifting while the index stays put: the click works")
@@ -674,9 +670,7 @@ struct StreamPositionTests {
         p.frame([thumb])
         p.lift()
         clean(p)
-        withKnownIssue("BUG: one glitched thumb position trips the velocity trigger — after pointing, light clicks die until the thumb lifts") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     @Test("Thumb in one corner, index clicking in the opposite corner")

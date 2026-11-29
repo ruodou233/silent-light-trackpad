@@ -503,11 +503,7 @@ struct WorkflowPersonaSessionTests {
         d.point(0.08, 0.08)
         d.click()
         d.end()
-        withKnownIssue("BUG: a two-finger click locks until EVERY finger lifts — a resting thumb / other hand keeps it locked") {
-            expectSession(d, states: [1, 1, 1, 1], drags: [false, false, false, false])
-        } when: {
-            d.persona.silent
-        }
+        expectSession(d, states: [1, 1, 1, 1], drags: [false, false, false, false])
     }
 
     /// A heavy presser at the highest preset relaxes onto the glass
@@ -934,10 +930,8 @@ struct WorkflowBrowsingTests {
         }
         p.lift()
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: after a two-finger click the lock lasts until EVERY finger lifts; the remaining finger cannot click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-            #expect(near(p.clicks.first?.downPoint, item), "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
+        #expect(near(p.clicks.first?.downPoint, item), "\(p.report())")
     }
 
     /// Same, but the lingering finger presses hard enough for macOS's
@@ -960,10 +954,8 @@ struct WorkflowBrowsingTests {
             p.frame([a], pointer: 1)
         }
         p.lift()
-        withKnownIssue("BUG: a native press during the two-finger lock is swallowed unanswered and its up leaks") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-            #expect(p.violations().isEmpty, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
+        #expect(p.violations().isEmpty, "\(p.report())")
     }
 
     /// A two-finger TAP for the context menu (fingers land together,
@@ -990,9 +982,7 @@ struct WorkflowBrowsingTests {
         }
         p.lift()
         #expect(p.violations().isEmpty, "\(p.report())")
-        withKnownIssue("BUG: after a two-finger tap the lock lasts until EVERY finger lifts; the remaining finger cannot click") {
-            #expect(p.clicks.count == 1, "\(p.report())")
-        }
+        #expect(p.clicks.count == 1, "\(p.report())")
     }
 
     /// Swipe to another space (3 or 4 fingers), lift, and click on
@@ -1158,9 +1148,7 @@ struct WorkflowRestingThumbTests {
         d.end()
         #expect(d.p.violations().isEmpty, "\(d.p.report())")
         #expect(d.clicks.count >= 1, "the click before the thumb settled\n\(d.p.report())")
-        withKnownIssue("BUG: a resting thumb that shifted counts as a moving finger; light clicks die until it lifts") {
-            #expect(d.clicks.count == 3, "\(d.p.report())")
-        }
+        #expect(d.clicks.count == 3, "\(d.p.report())")
     }
 
     /// Scrolling with two fingers drags the resting thumb ~3 mm along.
@@ -1173,9 +1161,7 @@ struct WorkflowRestingThumbTests {
         d.click()
         d.end()
         #expect(d.p.violations().isEmpty, "\(d.p.report())")
-        withKnownIssue("BUG: a resting thumb that shifted counts as a moving finger; light clicks die until it lifts") {
-            #expect(d.clicks.count == 1, "\(d.p.report())")
-        }
+        #expect(d.clicks.count == 1, "\(d.p.report())")
     }
 
     /// A light presser hovers at the threshold for 100 ms, pressure
@@ -1197,8 +1183,6 @@ struct WorkflowRestingThumbTests {
         let alone = run(thumb: false), beside = run(thumb: true)
         #expect(alone.clicks.count == 1, "control: alone it clicks\n\(alone.report())")
         #expect(beside.violations().isEmpty, "\(beside.report())")
-        withKnownIssue("BUG: with a resting finger the 3-frame dwell resets on every dip below the threshold") {
-            #expect(beside.clicks.count == 1, "\(beside.report())")
-        }
+        #expect(beside.clicks.count == 1, "\(beside.report())")
     }
 }

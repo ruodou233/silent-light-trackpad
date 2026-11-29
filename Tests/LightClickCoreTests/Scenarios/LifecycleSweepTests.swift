@@ -360,14 +360,10 @@ struct LifecycleSweepTests {
         #expect(woke.violations().isEmpty, "\(woke.report())")
         expectSettledClean(rig, "\(i.testDescription) after wake")
         let newDowns = Array(rig.output.events[mark...]).filter { if case .down = $0 { true } else { false } }
-        withKnownIssue("BUG: a two-finger lock from before sleep survives wake and swallows the first click") {
-            #expect(newDowns.count == 1, "\(i.testDescription)\n\(woke.report())")
-            if case let .down(_, _, state, number)? = newDowns.first {
-                #expect(state == 1)
-                #expect(number == previous + 1)
-            }
-        } when: {
-            i.phase == .locked
+        #expect(newDowns.count == 1, "\(i.testDescription)\n\(woke.report())")
+        if case let .down(_, _, state, number)? = newDowns.first {
+            #expect(state == 1)
+            #expect(number == previous + 1)
         }
     }
 }
