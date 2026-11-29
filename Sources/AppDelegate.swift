@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import ServiceManagement
+import LightClickCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -15,7 +16,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var thresholdItems: [NSMenuItem] = []
     private var hapticStrengthItems: [NSMenuItem] = []
 
-    private let originalTapToClickKey = "originalTapToClick"
     private let launchAtLoginConfiguredKey = "launchAtLoginEnabled"
     private let lightClickKey = "lightClickEnabled"
     private let restorePendingKey = "restorePending"
@@ -33,6 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard requireApplicationsInstallation(), becomeOnlyInstance() else { return }
         UserDefaults.standard.removeObject(forKey: "loginRegistrationIdentity") // Migrate from 0.4.
         UserDefaults.standard.removeObject(forKey: "tapOverrideActive")
+        // Older builds turned Tap to click off (taps died after the next login). Undo it
+        // first, whatever else fails: it needs no engine, haptics or Accessibility.
+        restoreSystemTapToClick()
         buildMenu()
         configureCallbacks()
 
@@ -235,16 +238,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if showErrors { showPermissionHelp() }
             return
         }
-        guard temporarilyDisableSystemTapToClick() else {
-            engine.stop()
-            if showErrors {
-                showAlert(
-                    title: localized("Could not prepare Tap to click", "无法调整“轻点来点按”"),
-                    message: localized("Light-pressure click could not start. Haptics remain disabled.", "轻压点击无法启动，触感仍保持关闭。")
-                )
-            }
-            return
-        }
     }
 
     private func installResilienceObservers() {
@@ -312,57 +305,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         haptics.setEnabled(false)
     }
 
-    private func temporarilyDisableSystemTapToClick() -> Bool {
-        let defaults = UserDefaults.standard
-        if defaults.object(forKey: originalTapToClickKey) != nil {
-            return writeSystemTapToClick(false)
-        }
-
-        guard let original = readSystemTapToClick() else { return false }
-        if original, !writeSystemTapToClick(false) { return false }
-        defaults.set(original, forKey: originalTapToClickKey)
-        return true
-    }
-
+    @discardableResult
     private func restoreSystemTapToClick() -> Bool {
-        let defaults = UserDefaults.standard
-        guard let original = defaults.object(forKey: originalTapToClickKey) as? Bool else { return true }
-        guard writeSystemTapToClick(original) else { return false }
-        defaults.removeObject(forKey: originalTapToClickKey)
-        return true
-    }
-
-    private func readSystemTapToClick() -> Bool? {
-        let task = Process()
-        let output = Pipe()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        task.arguments = ["read", "com.apple.AppleMultitouchTrackpad", "Clicking"]
-        task.standardOutput = output
-        task.standardError = Pipe()
-        do {
-            try task.run()
-            task.waitUntilExit()
-            // A missing key means the system default (Tap to click off).
-            guard task.terminationStatus == 0 else { return false }
-            let data = output.fileHandleForReading.readDataToEndOfFile()
-            let value = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            return value == "1" || value.lowercased() == "true"
-        } catch {
-            return nil
-        }
-    }
-
-    private func writeSystemTapToClick(_ enabled: Bool) -> Bool {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        task.arguments = ["write", "com.apple.AppleMultitouchTrackpad", "Clicking", "-bool", enabled ? "true" : "false"]
-        do {
-            try task.run()
-        } catch {
-            return false
-        }
-        task.waitUntilExit()
-        return task.terminationStatus == 0 && readSystemTapToClick() == enabled
+        TapToClickSetting(store: UserDefaults.standard, preferences: SystemTrackpadPreferences()).restore()
     }
 
     private func refreshMenu() {
@@ -387,15 +332,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let shouldEnable = !wantsLightClick
         if !shouldEnable {
             engine.stop()
-            guard restoreSystemTapToClick() else {
-                if AXIsProcessTrusted() { applyConfiguration(showErrors: false) }
-                showAlert(
-                    title: localized("Could not restore Tap to click", "无法恢复“轻点来点按”"),
-                    message: localized("Light-pressure click remains enabled. Try again.", "轻压点击仍保持开启，请重试。")
-                )
-                refreshMenu()
-                return
-            }
             UserDefaults.standard.set(false, forKey: lightClickKey)
         } else {
             UserDefaults.standard.removeObject(forKey: restorePendingKey)
@@ -518,5 +454,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = title
         alert.informativeText = message
         alert.runModal()
+    }
+}
+
+/// macOS's Tap to click preference, through /usr/bin/defaults.
+private final class SystemTrackpadPreferences: TrackpadPreferences {
+    func readTapToClick() -> Bool? {
+        let task = Process()
+        let output = Pipe()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+        task.arguments = ["read", "com.apple.AppleMultitouchTrackpad", "Clicking"]
+        task.standardOutput = output
+        task.standardError = Pipe()
+        do {
+            try task.run()
+            task.waitUntilExit()
+            // A missing key means the system default (Tap to click off).
+            guard task.terminationStatus == 0 else { return false }
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            let value = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return value == "1" || value.lowercased() == "true"
+        } catch {
+            return nil
+        }
+    }
+
+    func writeTapToClick(_ enabled: Bool) -> Bool {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+        task.arguments = ["write", "com.apple.AppleMultitouchTrackpad", "Clicking", "-bool", enabled ? "true" : "false"]
+        do {
+            try task.run()
+        } catch {
+            return false
+        }
+        task.waitUntilExit()
+        return task.terminationStatus == 0 && readTapToClick() == enabled
     }
 }

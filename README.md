@@ -62,7 +62,7 @@ On first launch, allow the app in **System Settings → Privacy & Security → A
 
 ## Restore behavior
 
-Regular **Quit (keep settings)** leaves haptic feedback disabled. The app remembers the original “Tap to click” value before temporarily disabling it to prevent duplicate clicks.
+Regular **Quit (keep settings)** leaves haptic feedback disabled. The app no longer turns off “Tap to click”: light taps are left to macOS. If an older version turned it off, the app turns your original value back on at start.
 
 Choose **Restore everything and quit…** to:
 
@@ -78,7 +78,7 @@ Every restored setting is read back or checked. If any step fails, the app stays
 
 - This project uses Apple’s private `MultitouchSupport.framework` to control the actuator. It cannot be distributed through the Mac App Store and a macOS update may break it.
 - The current implementation targets the built-in/default trackpad, not an external Magic Trackpad.
-- While active, the app disables the system “Tap to click” preference to avoid duplicate clicks. Use **Restore everything and quit…** to put that preference back exactly as it was.
+- The app leaves the system “Tap to click” preference alone; macOS handles taps and the app ignores the clicks they post.
 - Avoid clicking an external mouse at the exact moment a pressure click is held on the trackpad; macOS exposes both through the same global mouse-event stream.
 - The values shown as `g` are practical raw-pressure display thresholds, not physical gram measurements calibrated across MacBook models.
 - The build script uses ad-hoc signing. A locally built copy may need Accessibility permission again after rebuilding.
